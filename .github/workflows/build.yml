@@ -44,9 +44,38 @@ jobs:
           if "pluginManagement" not in original:
               p.write_text(block + original)
           PY
+      - name: Patch Minecraft 1.21.11 mappings
+        working-directory: project
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("src/main/java")
+          for p in root.rglob("*.java"):
+              s = p.read_text()
+              s = s.replace(".getPos()", ".getEntityPos()")
+              s = s.replace("cam.getEntityPos()", "cam.getCameraPos()")
+              s = s.replace("c.getEntityPos()", "c.getCameraPos()") if p.name == "Overlay.java" else s
+              s = s.replace("be.getEntityPos()", "be.getPos()")
+              s = s.replace("c.be().getEntityPos()", "c.be().getPos()")
+              s = s.replace("isFallFlying()", "isGliding()")
+              s = s.replace("getGameProfile().getName()", "getGameProfile().name()")
+              s = s.replace("world.removeEntity(FAKE_ID, Entity.RemovalReason.DISCARDED);",
+                            "fake.remove(Entity.RemovalReason.DISCARDED);")
+              if p.name in ("AutoArmor.java", "ArmorSwitch.java"):
+                  s = s.replace("import net.minecraft.item.ArmorItem;",
+                                "import net.minecraft.component.DataComponentTypes;\nimport net.minecraft.component.type.EquippableComponent;")
+                  s = s.replace("return !st.isEmpty() && st.getItem() instanceof ArmorItem armor && armor.getSlotType() == slot;",
+                                "EquippableComponent equippable = st.get(DataComponentTypes.EQUIPPABLE);\n        return !st.isEmpty() && equippable != null && equippable.slot() == slot;")
+              if p.name == "InventoryMove.java":
+                  s = s.replace("import net.minecraft.item.PickaxeItem;", "import net.minecraft.registry.tag.ItemTags;")
+                  s = s.replace("import net.minecraft.item.SwordItem;", "")
+                  s = s.replace("st -> st.getItem() instanceof SwordItem", "st -> st.isIn(ItemTags.SWORDS)")
+                  s = s.replace("st -> st.getItem() instanceof PickaxeItem", "st -> st.isIn(ItemTags.PICKAXES)")
+              p.write_text(s)
+          PY
       - name: Build JAR
         working-directory: project
-        run: gradle build --no-daemon
+        run: gradle build --no-daemon --stacktrace
       - uses: actions/upload-artifact@v4
         with:
           name: Boots-FPS-plus-JAR
