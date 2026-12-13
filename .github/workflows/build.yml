@@ -25,6 +25,25 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: current
+      - name: Configure Fabric plugin repository
+        working-directory: project
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("settings.gradle")
+          original = p.read_text()
+          block = """pluginManagement {
+              repositories {
+                  maven { url = 'https://maven.fabricmc.net/' }
+                  gradlePluginPortal()
+                  mavenCentral()
+              }
+          }
+
+          """
+          if "pluginManagement" not in original:
+              p.write_text(block + original)
+          PY
       - name: Build JAR
         working-directory: project
         run: gradle build --no-daemon
