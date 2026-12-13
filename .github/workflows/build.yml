@@ -63,15 +63,41 @@ jobs:
                             "fake.remove(Entity.RemovalReason.DISCARDED);")
               if p.name in ("AutoArmor.java", "ArmorSwitch.java"):
                   s = s.replace("import net.minecraft.item.ArmorItem;",
-                                "import net.minecraft.component.DataComponentTypes;\nimport net.minecraft.component.type.EquippableComponent;")
+                                "import net.minecraft.component.DataComponentTypes;\\nimport net.minecraft.component.type.EquippableComponent;")
                   s = s.replace("return !st.isEmpty() && st.getItem() instanceof ArmorItem armor && armor.getSlotType() == slot;",
-                                "EquippableComponent equippable = st.get(DataComponentTypes.EQUIPPABLE);\n        return !st.isEmpty() && equippable != null && equippable.slot() == slot;")
+                                "EquippableComponent equippable = st.get(DataComponentTypes.EQUIPPABLE);\\n        return !st.isEmpty() && equippable != null && equippable.slot() == slot;")
               if p.name == "InventoryMove.java":
                   s = s.replace("import net.minecraft.item.PickaxeItem;", "import net.minecraft.registry.tag.ItemTags;")
                   s = s.replace("import net.minecraft.item.SwordItem;", "")
                   s = s.replace("st -> st.getItem() instanceof SwordItem", "st -> st.isIn(ItemTags.SWORDS)")
                   s = s.replace("st -> st.getItem() instanceof PickaxeItem", "st -> st.isIn(ItemTags.PICKAXES)")
               p.write_text(s)
+          PY
+      - name: Fix CameraMixin descriptor for Minecraft 1.21.11
+        working-directory: project
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("src/main/java")
+          matches = list(root.rglob("CameraMixin.java"))
+          if not matches:
+              raise SystemExit("CameraMixin.java not found; refusing to build an unpatched JAR")
+          patched = False
+          for p in matches:
+              s = p.read_text()
+              if "ninjaclient$freecam" not in s:
+                  continue
+              s = s.replace("import net.minecraft.world.BlockView;", "import net.minecraft.world.World;")
+              s = s.replace("BlockView area", "World area")
+              if "import net.minecraft.world.World;" not in s and "World area" in s:
+                  s = s.replace("import net.minecraft.world.", "import net.minecraft.world.World;\\nimport net.minecraft.world.", 1)
+              if "BlockView area" in s or "import net.minecraft.world.BlockView;" in s:
+                  raise SystemExit(f"CameraMixin patch did not apply cleanly: {p}")
+              p.write_text(s)
+              patched = True
+          if not patched:
+              raise SystemExit("ninjaclient$freecam was not found in CameraMixin.java")
+          print("CameraMixin now uses World for the 1.21.11 injection descriptor.")
           PY
       - name: Build JAR
         working-directory: project
