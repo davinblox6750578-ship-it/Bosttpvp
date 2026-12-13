@@ -1,0 +1,35 @@
+name: Build Boots FPS Plus JAR
+
+on:
+  push:
+    paths:
+      - 'Boots-FPS-plus-fix.zip'
+      - '.github/workflows/build.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Extract project
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y unzip
+          mkdir project
+          unzip -q Boots-FPS-plus-fix.zip -d project
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: current
+      - name: Build JAR
+        working-directory: project
+        run: gradle build --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Boots-FPS-plus-JAR
+          path: project/build/libs/*.jar
+          if-no-files-found: error
